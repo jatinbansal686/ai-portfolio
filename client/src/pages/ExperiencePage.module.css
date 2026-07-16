@@ -1,0 +1,78 @@
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding-bottom: 10px;
+}
+
+.card {
+  position: relative;
+  background: var(--panel-translucent);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 24px 26px 24px 28px;
+  overflow: hidden;
+}
+
+.barA,
+.barB {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+}
+.barA {
+  background: linear-gradient(var(--accent), var(--accent2));
+}
+.barB {
+  background: linear-gradient(var(--accent2), var(--accent));
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  align-items: baseline;
+}
+.role {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 20px;
+  margin: 0;
+}
+.period {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--faint);
+}
+.org {
+  color: var(--accent);
+  font-size: 14.5px;
+  margin-top: 4px;
+}
+.meta {
+  color: var(--faint);
+}
+
+.points {
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.point {
+  display: flex;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.bullet {
+  color: var(--accent);
+  flex: none;
+}

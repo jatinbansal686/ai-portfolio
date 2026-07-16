@@ -1,0 +1,42 @@
+/**
+ * Design tokens — the single place to retune the whole look.
+ * Ported directly from the Claude design (oklch palette + fonts).
+ * Change a value here and it updates everywhere.
+ */
+:root {
+  /* Surfaces */
+  --bg: oklch(0.16 0.02 260);
+  --bg2: oklch(0.13 0.02 265);
+  --panel: oklch(0.21 0.02 262);
+  --panel-translucent: oklch(0.2 0.02 262 / 0.55);
+  --line: oklch(0.34 0.02 262 / 0.55);
+
+  /* Text */
+  --text: oklch(0.96 0.008 260);
+  --muted: oklch(0.72 0.02 262);
+  --faint: oklch(0.58 0.02 262);
+
+  /* Brand accents */
+  --accent: oklch(0.82 0.13 205);
+  --accent2: oklch(0.76 0.14 295);
+  --glow: oklch(0.82 0.13 205 / 0.55);
+
+  /* Accent tints reused across components */
+  --accent-soft: oklch(0.82 0.13 205 / 0.12);
+  --accent-chip-bg: oklch(0.82 0.13 205 / 0.09);
+  --accent-chip-border: oklch(0.82 0.13 205 / 0.28);
+
+  /* Contrast colour used on top of the bright accent (buttons) */
+  --on-accent: #08111a;
+
+  /* Typography */
+  --font-display: 'Space Grotesk', system-ui, sans-serif;
+  --font-body: 'Manrope', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Layout */
+  --page-max: 1120px;
+  --page-pad: 22px;
+  --radius: 16px;
+  --radius-lg: 20px;
+}

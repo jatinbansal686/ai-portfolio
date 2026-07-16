@@ -1,0 +1,98 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+  padding-bottom: 16px;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--panel-translucent);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 24px;
+  color: var(--text);
+  transition: border-color 0.2s;
+}
+.card:hover {
+  color: var(--text);
+  border-color: var(--accent);
+}
+.label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--faint);
+}
+.value {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 17px;
+  word-break: break-all;
+}
+.cta {
+  color: var(--accent);
+  font-size: 13px;
+  margin-top: 2px;
+}
+
+/* ---- Big centered banner ---- */
+.bannerWrap {
+  padding: 14px 0 10px;
+}
+.banner {
+  position: relative;
+  background: oklch(0.2 0.02 262 / 0.6);
+  border: 1px solid var(--line);
+  border-radius: 24px;
+  padding: clamp(28px, 5vw, 48px);
+  overflow: hidden;
+  text-align: center;
+}
+.bannerGlow {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(600px 300px at 50% 0%, oklch(0.82 0.13 205 / 0.14), transparent 70%);
+}
+.bannerInner {
+  position: relative;
+}
+.bannerAvatar {
+  display: inline-block;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent2));
+  box-shadow: 0 0 20px var(--glow);
+  margin-bottom: 16px;
+}
+.bannerTitle {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(22px, 3.5vw, 30px);
+  letter-spacing: -0.5px;
+  margin: 0 0 8px;
+}
+.bannerText {
+  color: var(--muted);
+  max-width: 440px;
+  margin: 0 auto 22px;
+  font-size: 15px;
+}
+.bannerBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  color: var(--on-accent);
+  background: var(--accent);
+  padding: 13px 24px;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: 0 0 24px var(--glow);
+}
+.bannerBtn:hover {
+  color: var(--on-accent);
+  filter: brightness(1.05);
+}

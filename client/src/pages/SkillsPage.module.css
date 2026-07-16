@@ -1,0 +1,61 @@
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 16px;
+  padding-bottom: 16px;
+}
+
+.card {
+  background: var(--panel-translucent);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 22px;
+}
+.groupLabel {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--faint);
+  margin-bottom: 14px;
+}
+.items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.item {
+  font-size: 13px;
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 12px;
+}
+
+.stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  padding-bottom: 10px;
+}
+.stat {
+  flex: 1;
+  min-width: 220px;
+  background: linear-gradient(135deg, oklch(0.82 0.13 205 / 0.1), oklch(0.76 0.14 295 / 0.08));
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 22px 24px;
+}
+.statAlt {
+  background: linear-gradient(135deg, oklch(0.76 0.14 295 / 0.1), oklch(0.82 0.13 205 / 0.08));
+}
+.statValue {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 28px;
+}
+.statLabel {
+  color: var(--muted);
+  font-size: 13.5px;
+  margin-top: 4px;
+}
