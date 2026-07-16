@@ -4,51 +4,96 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Commands
 
-Run from the repo root (npm workspaces). `-w server` / `-w client` targets a single workspace.
+Run from the repo root (single app, not a monorepo).
 
 ```bash
-npm install            # install both workspaces
-npm run dev            # server (:5050) + client (:5173) with hot reload
-npm run seed           # wipe & reload MongoDB from server/src/data/portfolio.ts
-npm run build          # build client then server (both type-check first)
-npm run typecheck      # tsc --noEmit across both workspaces — the only automated check
-npm run start          # run server production-style (tsx, no watch)
+npm install
+npm run dev          # Vite dev server (:5173) + local /api/chat middleware, hot reload
+npm run build        # tsc --noEmit && vite build → static site in dist/
+npm run preview      # serve the production build
+npm run typecheck    # tsc --noEmit (covers src, api, shared)
+npm run lint         # eslint .
+npm run format       # prettier --write .   (format:check is the CI gate)
+npm test             # vitest run  (unit tests live next to code as *.test.ts)
+npm run test:watch   # vitest watch
 ```
 
-There is **no test runner and no linter** configured. `npm run typecheck` (i.e. `tsc --noEmit`) is the verification step — run it after changes. Server dev/start/seed all run TypeScript directly via `tsx` (no build step needed for local dev).
+After changes, the fast gate is `npm run typecheck && npm test`; CI additionally runs
+`format:check`, `lint`, and `build` (`.github/workflows/ci.yml`).
 
-Server env lives in `server/.env` (copy from `server/.env.example`). Everything has a default, so the app boots with no `.env` at all.
+No `.env` is required — the app boots and the agent falls back to keyword answers.
+Add `ANTHROPIC_API_KEY` (+ optional `ANTHROPIC_MODEL`) to `.env` for the live agent.
 
 ## Architecture
 
-MERN + TypeScript. `server/` is Express + Mongoose; `client/` is React + Vite + react-router. In dev, Vite proxies `/api` → `http://localhost:5050` (see `client/vite.config.ts`), so there's no CORS friction and the client always calls a relative `/api`.
+A **Vercel-native single app**: a React + Vite SPA served statically, plus one
+serverless function (`api/chat.ts`) for the AI agent. **No database, no Express
+server** — content is bundled at build time. In production Vercel serves the SPA
+and routes `/api/*` to functions; `vercel.json` rewrites all other paths to
+`index.html` for client-side routing.
 
 ### Content has one source of truth
 
-`server/src/data/portfolio.ts` is the **only** place site content is authored. It flows outward in one direction:
+`shared/portfolio.ts` is the **only** place site content is authored. It is
+imported directly (no fetch, no DB) by both sides:
 
 ```
-data/portfolio.ts ──seed──▶ MongoDB ──getPortfolio()──▶ ┬─▶ GET /api/portfolio ─▶ pages
-                                                         └─▶ buildPersona() ─▶ AI system prompt
+shared/portfolio.ts ──▶ src/context/PortfolioContext.tsx ─▶ pages (synchronous, no loading state)
+                    └──▶ api/_lib/persona.ts (buildPersona) ─▶ AI system prompt
 ```
 
-Because the AI agent's knowledge is generated from the same content that fills the pages (`services/ai/persona.ts` builds the system prompt from `PortfolioContent`), there is no second copy of the bio to keep in sync. **To change site content: edit `data/portfolio.ts`, then `npm run seed`.** Editing the DB directly also works but is overwritten on the next seed. To restyle, edit `client/src/styles/tokens.css`.
+Because the agent's knowledge is generated from the same content that fills the
+pages, there is no second copy of the bio to keep in sync. **To change content:
+edit `shared/portfolio.ts`** — the change flows to pages and the agent with no
+rebuild step. To restyle, edit `src/styles/tokens.css`.
 
-`server/src/types/portfolio.ts` is the shared contract for the shapes above — seed data, Mongoose models, REST responses, and the persona builder all conform to it. `client/src/types/portfolio.ts` is a parallel copy for the frontend; keep the two in sync when adding fields.
+`shared/types.ts` is the single type contract for content **and** chat, imported
+by the app and the function. `src/types/portfolio.ts` is a thin re-export of it
+(kept so existing frontend imports resolve) — **do not** redefine the shapes there.
 
-### Two designed-in fallbacks (the app never hard-fails)
+### The chat function
 
-1. **No MongoDB** → `portfolio.service.getPortfolio()` returns the static seed content instead, per-section (`index.ts` logs a warning but keeps serving). The site renders even with Mongo down/unseeded.
-2. **No `ANTHROPIC_API_KEY`** → `services/ai/chat.service.generateReply()` routes to `services/ai/fallback.ts`, a keyword matcher over the portfolio content, and returns `source: 'fallback'`. Any Anthropic API error also falls back. With a key set it calls the Messages API (`services/ai/anthropic.ts`, lazily-constructed client) using the generated persona.
+One HTTP entry point, `api/chat.ts` (POST `/api/chat`, `{ messages, answerLength? }`
+→ `{ answer, source }`). It: rate-limits per IP → validates/clamps the body →
+calls `generateReply`. The framework-agnostic logic lives in `api/_lib/reply.ts`
+and is shared with the dev server (see below), so there's one implementation.
 
-When touching chat behavior, keep both the live (`anthropic.ts`) and offline (`fallback.ts`) paths coherent, and preserve the `source` field so `/api/health` and the client can tell which answered.
+- `api/_lib/reply.ts` — with `ANTHROPIC_API_KEY` set, calls the Anthropic Messages
+  API (lazy client, model from `ANTHROPIC_MODEL`, default `claude-sonnet-4-6`);
+  otherwise returns `api/_lib/fallback.ts` keyword answers. Any API error also
+  falls back. Always preserve the `source` field (`'anthropic' | 'fallback'`).
+- `api/_lib/validate.ts` — bounds message count and per-message length (bill/DoS guard).
+- `api/_lib/rateLimit.ts` — best-effort in-memory per-IP limit (swap for Upstash
+  Redis if you need hard global limits).
+- Files/dirs under `api/` starting with `_` are **not** routed by Vercel — that's
+  why the helpers live in `api/_lib/`.
 
-### Request flow
+When touching chat behavior, keep the live and fallback paths coherent and the
+`source` field intact.
 
-`routes/index.ts` → `controllers/*` → `services/*`. Three endpoints only: `GET /api/health`, `GET /api/portfolio`, `POST /api/chat` (`{ messages, answerLength? }` → `{ answer, source }`; the service trims history to the last 12 turns). Client side: `PortfolioContext` fetches `/api/portfolio` once and shares it app-wide; `hooks/useChat.ts` owns the conversation and pipes replies into `hooks/useSpeech.ts` (browser Web Speech API — voice is entirely client-side, no backend).
+### Local dev parity for /api/chat
+
+Vite doesn't run Vercel functions, so `vite.config.ts` registers a dev-only
+middleware that serves `/api/chat` by calling the **same** `reply.ts`/`validate.ts`
+via Vite's `ssrLoadModule` (which transpiles the TS). Result: `npm run dev`
+exercises the real agent (live or fallback) with no Vercel CLI. If you change the
+request/response contract, update both `api/chat.ts` and this middleware.
+
+### Frontend
+
+`src/main.tsx` → `App.tsx` (react-router). `PortfolioContext` provides the bundled
+content synchronously (no loading/error state). `hooks/useChat.ts` owns the
+conversation and pipes replies into `hooks/useSpeech.ts` (browser Web Speech API —
+voice is entirely client-side, no backend). CSS Modules + `styles/tokens.css`
+design tokens make restyling a one-file change.
 
 ## Conventions
 
-- **Server is native ESM with `moduleResolution: Bundler`.** Relative imports in `.ts` source use `.js` extensions (e.g. `import { env } from './config/env.js'`). Match this — new server modules must import siblings with the `.js` suffix. The client (Vite) uses extensionless imports; don't mix the styles.
-- Read all env through the centralized `server/src/config/env.ts` `env` object (which applies defaults), never `process.env` directly.
-- Default port is **5050**, not 5000 (5000 collides with macOS AirPlay Receiver).
+- **Everything is bundler-resolved** (Vite for the app, esbuild for Vercel
+  functions, `tsc` bundler mode for typechecking). Use **extensionless** relative
+  imports (`./persona`, `../../shared/types`) — no `.js` suffixes.
+- Model IDs must be current/valid — a wrong ID makes every live call 404 and
+  silently fall back. Defaults live in `api/_lib/reply.ts` / `.env.example`
+  (`claude-sonnet-4-6`; alternatives `claude-opus-4-8`, `claude-haiku-4-5`).
+- The Anthropic key is read **only** server-side (`process.env` in `api/_lib/reply.ts`).
+  Never import it into `src/` or expose it to the browser bundle.

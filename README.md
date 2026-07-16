@@ -1,13 +1,11 @@
-# Jatin Bansal — AI Agent Portfolio (MERN + TypeScript)
+# Jatin Bansal — AI Agent Portfolio
 
 A portfolio site whose centrepiece is an **AI agent** that answers questions about
-me — by text *or* voice — in first person. Built on the **MERN** stack in
-TypeScript, faithfully reproducing the original Claude design.
+me — by text _or_ voice — in first person.
 
-- **M**ongoDB — stores all portfolio content (seeded from one editable file)
-- **E**xpress — REST API + a proxy to the Anthropic API for the chat agent
-- **R**eact (Vite) — the UI: animated agent orb, chat, and four content pages
-- **N**ode — runtime
+- **React + Vite + TypeScript** — the UI: animated agent orb, chat, and four content pages
+- **Vercel Serverless Function** (`/api/chat`) — proxies the Anthropic API; the key stays server-side
+- **No database** — all content lives in one bundled file, so hosting is $0 and there's nothing to run
 
 The agent's knowledge is **generated from the same content that fills the pages**,
 so you only ever describe yourself in one place.
@@ -18,22 +16,21 @@ so you only ever describe yourself in one place.
 
 ```
 AI-portfolio/
-├── package.json            # npm workspaces + dev/build/seed scripts
-├── server/                 # Express + Mongoose API (TypeScript)
-│   └── src/
-│       ├── data/portfolio.ts     ← ★ EDIT THIS to change all site content
-│       ├── models/               # Mongoose schemas
-│       ├── routes/ controllers/  # HTTP layer
-│       ├── services/             # portfolio + AI (persona, anthropic, fallback)
-│       ├── seed/seed.ts          # loads data/portfolio.ts into MongoDB
-│       └── index.ts              # server entry
-└── client/                 # React + Vite frontend (TypeScript)
-    └── src/
-        ├── styles/tokens.css     ← ★ EDIT THIS to retune the whole look
-        ├── context/              # shared portfolio data
-        ├── hooks/                # useChat, useSpeech
-        ├── components/           # layout + agent UI
-        └── pages/                # Agent, Experience, Projects, Skills, Contact
+├── shared/
+│   ├── portfolio.ts    ← ★ EDIT THIS to change all site content
+│   └── types.ts        # the one type contract, used by the app AND the function
+├── api/
+│   ├── chat.ts         # Vercel Serverless Function: POST /api/chat
+│   └── _lib/           # persona, fallback, reply, validate, rateLimit (not routed)
+├── src/                # React app
+│   ├── styles/tokens.css   ← ★ EDIT THIS to retune the whole look
+│   ├── context/            # shares the bundled content app-wide
+│   ├── hooks/              # useChat, useSpeech
+│   ├── components/         # layout + agent UI
+│   └── pages/              # Agent, Experience, Projects, Skills, Contact
+├── public/             # favicon.svg, og.svg
+├── vite.config.ts      # Vite + a dev middleware that serves /api/chat locally
+└── vercel.json         # SPA rewrites
 ```
 
 ---
@@ -41,94 +38,87 @@ AI-portfolio/
 ## Prerequisites
 
 - **Node.js ≥ 20**
-- **MongoDB** running locally (`mongodb://127.0.0.1:27017`) — or a MongoDB Atlas URI
-- *(Optional)* an **Anthropic API key** for the live AI agent
+- _(Optional)_ an **Anthropic API key** for the live AI agent
 
 ---
 
 ## Quick start
 
 ```bash
-# 1. Install all dependencies (both workspaces)
 npm install
-
-# 2. Configure the server
-cp server/.env.example server/.env
-#    Edit server/.env if needed (Mongo URI, Anthropic key). Both are optional
-#    for a first run — the app works with local Mongo and a canned-answer agent.
-
-# 3. Seed MongoDB with your content
-npm run seed
-
-# 4. Run the API (:5050) and the frontend (:5173) together
-npm run dev
+cp .env.example .env       # optional — add ANTHROPIC_API_KEY for the live agent
+npm run dev                # http://localhost:5173
 ```
 
-Open **http://localhost:5173**.
+That's it — no database, no seed step. `npm run dev` also serves `/api/chat`
+locally (via a Vite middleware), so the agent works end-to-end while developing.
 
-> No MongoDB running? The API automatically falls back to the content in
-> `server/src/data/portfolio.ts`, so the site still renders — you just won't be
-> editing content through the database until Mongo is up and you've seeded it.
+> No API key? The agent returns smart keyword-matched answers
+> (`api/_lib/fallback.ts`) so it still works offline.
 
 ---
 
 ## The AI agent
 
-`POST /api/chat` powers the agent.
+`POST /api/chat` powers the agent (`{ messages, answerLength? }` → `{ answer, source }`).
 
-- **With `ANTHROPIC_API_KEY` set** in `server/.env`, it calls the Anthropic
-  Messages API using a system prompt generated from your portfolio content.
-- **Without a key**, it returns smart keyword-matched answers (see
-  `server/src/services/ai/fallback.ts`) so the demo works offline.
+- **With `ANTHROPIC_API_KEY` set**, it calls the Anthropic Messages API using a
+  system prompt generated from your portfolio content. The key is only ever read
+  server-side (the function / Vercel env var) — never shipped to the browser.
+- **Without a key**, it returns keyword-matched fallback answers.
 
-Get a key at <https://console.anthropic.com/> and set:
+The endpoint is rate-limited per IP (`api/_lib/rateLimit.ts`) so a public deploy
+can't run up your Anthropic bill.
+
+Get a key at <https://console.anthropic.com/> and set in `.env` (local) or Vercel
+env vars (prod):
 
 ```
 ANTHROPIC_API_KEY=sk-ant-...
-ANTHROPIC_MODEL=claude-sonnet-5
+ANTHROPIC_MODEL=claude-sonnet-4-6   # or claude-opus-4-8 / claude-haiku-4-5
 ```
 
 Voice (speech-to-text input + text-to-speech output) uses the browser Web Speech
-API — no backend needed. It works best in Chrome; the UI hides voice controls in
-browsers that don't support it.
+API — no backend. Works best in Chrome; voice controls hide where unsupported.
 
 ---
 
 ## Editing your content
 
-Everything on the site comes from **`server/src/data/portfolio.ts`** — profile,
-experience, projects, skills, stats, and contact details. After editing it:
+Everything on the site comes from **`shared/portfolio.ts`** — profile,
+experience, projects, skills, stats, and contact details. Edit it and the change
+flows to the pages **and** to what the AI agent knows — no rebuild step, no
+database. To restyle, edit the design tokens in **`src/styles/tokens.css`**.
 
-```bash
-npm run seed      # re-load the content into MongoDB
-```
-
-The change flows to the pages **and** to what the AI agent knows. To restyle,
-edit the design tokens in **`client/src/styles/tokens.css`**.
-
-Adding a headshot: drop an image in `client/public/` (e.g. `headshot.jpg`) and set
-`headshotUrl: '/headshot.jpg'` in `portfolio.ts`. Otherwise the orb shows your
-initials.
+Adding a headshot: drop an image in `public/` (e.g. `headshot.jpg`) and set
+`headshotUrl: '/headshot.jpg'` in `shared/portfolio.ts`. Otherwise the orb shows
+your initials.
 
 ---
 
 ## Scripts
 
-| Command | What it does |
-| --- | --- |
-| `npm run dev` | Run server + client with hot reload |
-| `npm run seed` | Reset & seed MongoDB from the content file |
-| `npm run build` | Type-check and build client + server |
-| `npm run start` | Run the server (production-style) |
-| `npm run typecheck` | Type-check both workspaces |
+| Command             | What it does                                    |
+| ------------------- | ----------------------------------------------- |
+| `npm run dev`       | Vite dev server + local `/api/chat`, hot reload |
+| `npm run build`     | Type-check, then build the static site (`dist`) |
+| `npm run preview`   | Preview the production build locally            |
+| `npm run typecheck` | `tsc --noEmit`                                  |
+| `npm run lint`      | ESLint                                          |
+| `npm run format`    | Prettier (write)                                |
+| `npm test`          | Vitest (unit tests for the chat logic)          |
 
 ---
 
-## API reference
+## Deploying to Vercel
 
-| Method | Route | Description |
-| --- | --- | --- |
-| `GET` | `/api/health` | Status + whether the live AI is configured |
-| `GET` | `/api/portfolio` | Full content bundle (profile, experience, projects, skills, stats) |
-| `POST` | `/api/chat` | `{ messages: [{ role, content }], answerLength? }` → `{ answer, source }` |
-```
+1. Push this repo to GitHub.
+2. Import it at <https://vercel.com/new>. Vercel auto-detects Vite — no config needed.
+3. Add `ANTHROPIC_API_KEY` (and optionally `ANTHROPIC_MODEL`) in
+   **Project → Settings → Environment Variables**.
+4. Deploy. The SPA is served statically and `api/chat.ts` runs as a serverless function.
+
+After the first deploy, replace `YOUR-DOMAIN` in `index.html`'s Open Graph tags
+with your real Vercel URL (or custom domain) so link previews render correctly.
+The social image is `public/og.svg`; some scrapers prefer PNG — convert it if you
+want maximum compatibility.
