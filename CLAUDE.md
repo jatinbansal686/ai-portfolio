@@ -16,13 +16,16 @@ npm run lint         # eslint .
 npm run format       # prettier --write .   (format:check is the CI gate)
 npm test             # vitest run  (unit tests live next to code as *.test.ts)
 npm run test:watch   # vitest watch
+npx vitest run api/_lib/validate.test.ts   # single file; add -t '<name>' for one test
 ```
+
+Node 22 (`engines` in package.json; CI also runs on 22).
 
 After changes, the fast gate is `npm run typecheck && npm test`; CI additionally runs
 `format:check`, `lint`, and `build` (`.github/workflows/ci.yml`).
 
 No `.env` is required — the app boots and the agent falls back to keyword answers.
-Add `ANTHROPIC_API_KEY` (+ optional `ANTHROPIC_MODEL`) to `.env` for the live agent.
+Add `NVIDIA_API_KEY` (+ optional `NVIDIA_MODEL`) to `.env` for the live agent.
 
 ## Architecture
 
@@ -58,10 +61,36 @@ One HTTP entry point, `api/chat.ts` (POST `/api/chat`, `{ messages, answerLength
 calls `generateReply`. The framework-agnostic logic lives in `api/_lib/reply.ts`
 and is shared with the dev server (see below), so there's one implementation.
 
-- `api/_lib/reply.ts` — with `ANTHROPIC_API_KEY` set, calls the Anthropic Messages
-  API (lazy client, model from `ANTHROPIC_MODEL`, default `claude-sonnet-4-6`);
-  otherwise returns `api/_lib/fallback.ts` keyword answers. Any API error also
-  falls back. Always preserve the `source` field (`'anthropic' | 'fallback'`).
+- `api/_lib/reply.ts` — with `NVIDIA_API_KEY` set, calls NVIDIA's OpenAI-compatible
+  chat completions API at `integrate.api.nvidia.com/v1` via the `openai` SDK (lazy
+  client, model from `NVIDIA_MODEL`, default `nvidia/nemotron-3-super-120b-a12b`,
+  built-in reasoning explicitly disabled for latency); otherwise returns
+  `api/_lib/fallback.ts` keyword answers. Any API error also falls back. Always
+  preserve the `source` field (`'nvidia' | 'fallback'`).
+
+  **The retry budget is load-bearing.** NVIDIA's free tier is bursty: it returns
+  fast 503s (`ResourceExhausted`) under load, and normal answers have been measured
+  anywhere from ~1.5s to ~19s. So `reply.ts` owns its retry loop (SDK `maxRetries: 0`
+  — the SDK's default of 2 can't see our deadline) bounded by `TOTAL_BUDGET_MS`,
+  passing each attempt a shrinking `timeout`. Two invariants to preserve when
+  touching this:
+  1. `TOTAL_BUDGET_MS` **must stay under** `maxDuration` in `vercel.json` (currently
+     20s vs 30s). If Vercel kills the function first, the visitor gets a hard 504
+     instead of the fallback answer — the opposite of the intended degradation.
+  2. Only retry transient failures (503/429/408/409/connection). A 401/403/404 means
+     a bad key or wrong model id and will never fix itself — retrying just burns the
+     budget. `api/_lib/reply.test.ts` mocks the SDK to lock both in.
+
+  **The reasoning kill-switch is family-specific.** The pass-through that turns a
+  model's built-in reasoning off is not one param: DeepSeek wants `{ thinking: false }`,
+  NVIDIA Nemotron and Qwen want `{ enable_thinking: false }` (and default reasoning
+  ON — leave it on and they burn the whole `max_tokens` budget on hidden thinking and
+  return empty content → silent fallback), and Mistral tokenizers reject any
+  `chat_template_kwargs` with a hard 400. `reasoningKwargs()` in `reply.ts` maps model
+  id → the right key (or none); `reply.test.ts` locks the mapping and the empty-answer
+  fallback. So `NVIDIA_MODEL` is not a free swap — an unrecognised family runs with
+  reasoning on or 400s. Benchmarked default is `nvidia/nemotron-3-super-120b-a12b`.
+
 - `api/_lib/validate.ts` — bounds message count and per-message length (bill/DoS guard).
 - `api/_lib/rateLimit.ts` — best-effort in-memory per-IP limit (swap for Upstash
   Redis if you need hard global limits).
@@ -92,8 +121,9 @@ design tokens make restyling a one-file change.
 - **Everything is bundler-resolved** (Vite for the app, esbuild for Vercel
   functions, `tsc` bundler mode for typechecking). Use **extensionless** relative
   imports (`./persona`, `../../shared/types`) — no `.js` suffixes.
-- Model IDs must be current/valid — a wrong ID makes every live call 404 and
-  silently fall back. Defaults live in `api/_lib/reply.ts` / `.env.example`
-  (`claude-sonnet-4-6`; alternatives `claude-opus-4-8`, `claude-haiku-4-5`).
-- The Anthropic key is read **only** server-side (`process.env` in `api/_lib/reply.ts`).
+- Model IDs must be valid on build.nvidia.com — a wrong ID makes every live call
+  404 and silently fall back. Defaults live in `api/_lib/reply.ts` / `.env.example`
+  (`nvidia/nemotron-3-super-120b-a12b`). Changing the family also means the reasoning
+  flag above — see `reasoningKwargs()`.
+- The NVIDIA key is read **only** server-side (`process.env` in `api/_lib/reply.ts`).
   Never import it into `src/` or expose it to the browser bundle.

@@ -104,6 +104,6 @@ export interface ChatMessage {
 /** Response shape of POST /api/chat. */
 export interface ChatResponse {
   answer: string;
-  /** 'anthropic' when the live model answered, 'fallback' when offline. */
-  source: 'anthropic' | 'fallback';
+  /** 'nvidia' when the live model answered, 'fallback' when offline. */
+  source: 'nvidia' | 'fallback';
 }

@@ -4,7 +4,7 @@
  * Serverless functions are stateless across cold starts and can run on several
  * concurrent instances, so this caps abuse from a single caller against a warm
  * instance rather than guaranteeing a global limit. That's enough to protect a
- * personal portfolio's Anthropic bill. For hard, global limits (higher traffic
+ * personal portfolio's NVIDIA API quota. For hard, global limits (higher traffic
  * or stricter cost control) swap this for a shared store — e.g. Upstash Redis
  * with @upstash/ratelimit — behind the same allow() signature.
  */

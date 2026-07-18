@@ -4,7 +4,7 @@ A portfolio site whose centrepiece is an **AI agent** that answers questions abo
 me — by text _or_ voice — in first person.
 
 - **React + Vite + TypeScript** — the UI: animated agent orb, chat, and four content pages
-- **Vercel Serverless Function** (`/api/chat`) — proxies the Anthropic API; the key stays server-side
+- **Vercel Serverless Function** (`/api/chat`) — proxies NVIDIA's free LLM API; the key stays server-side
 - **No database** — all content lives in one bundled file, so hosting is $0 and there's nothing to run
 
 The agent's knowledge is **generated from the same content that fills the pages**,
@@ -38,7 +38,7 @@ AI-portfolio/
 ## Prerequisites
 
 - **Node.js ≥ 20**
-- _(Optional)_ an **Anthropic API key** for the live AI agent
+- _(Optional)_ a free **NVIDIA API key** for the live AI agent
 
 ---
 
@@ -46,7 +46,7 @@ AI-portfolio/
 
 ```bash
 npm install
-cp .env.example .env       # optional — add ANTHROPIC_API_KEY for the live agent
+cp .env.example .env       # optional — add NVIDIA_API_KEY for the live agent
 npm run dev                # http://localhost:5173
 ```
 
@@ -62,20 +62,21 @@ locally (via a Vite middleware), so the agent works end-to-end while developing.
 
 `POST /api/chat` powers the agent (`{ messages, answerLength? }` → `{ answer, source }`).
 
-- **With `ANTHROPIC_API_KEY` set**, it calls the Anthropic Messages API using a
-  system prompt generated from your portfolio content. The key is only ever read
-  server-side (the function / Vercel env var) — never shipped to the browser.
+- **With `NVIDIA_API_KEY` set**, it calls NVIDIA's OpenAI-compatible API
+  (`integrate.api.nvidia.com`) using a system prompt generated from your
+  portfolio content. The key is only ever read server-side (the function /
+  Vercel env var) — never shipped to the browser.
 - **Without a key**, it returns keyword-matched fallback answers.
 
 The endpoint is rate-limited per IP (`api/_lib/rateLimit.ts`) so a public deploy
-can't run up your Anthropic bill.
+can't burn through your NVIDIA quota.
 
-Get a key at <https://console.anthropic.com/> and set in `.env` (local) or Vercel
+Get a free key at <https://build.nvidia.com/> and set in `.env` (local) or Vercel
 env vars (prod):
 
 ```
-ANTHROPIC_API_KEY=sk-ant-...
-ANTHROPIC_MODEL=claude-sonnet-4-6   # or claude-opus-4-8 / claude-haiku-4-5
+NVIDIA_API_KEY=nvapi-...
+NVIDIA_MODEL=deepseek-ai/deepseek-v4-flash   # any chat model id from build.nvidia.com
 ```
 
 Voice (speech-to-text input + text-to-speech output) uses the browser Web Speech
@@ -114,7 +115,7 @@ your initials.
 
 1. Push this repo to GitHub.
 2. Import it at <https://vercel.com/new>. Vercel auto-detects Vite — no config needed.
-3. Add `ANTHROPIC_API_KEY` (and optionally `ANTHROPIC_MODEL`) in
+3. Add `NVIDIA_API_KEY` (and optionally `NVIDIA_MODEL`) in
    **Project → Settings → Environment Variables**.
 4. Deploy. The SPA is served statically and `api/chat.ts` runs as a serverless function.
 

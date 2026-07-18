@@ -6,7 +6,7 @@ import react from '@vitejs/plugin-react';
  * Dev-only middleware that serves POST /api/chat locally. Vite does not run the
  * Vercel serverless functions, so this bridges to the SAME chat logic (via
  * Vite's SSR loader, which transpiles the TypeScript on the fly). Result:
- * `npm run dev` exercises the real agent — live model if ANTHROPIC_API_KEY is
+ * `npm run dev` exercises the real agent — live model if NVIDIA_API_KEY is
  * set, otherwise the keyword fallback — with no Vercel CLI needed. In
  * production the actual function in api/chat.ts handles the same route.
  */
@@ -16,8 +16,8 @@ function chatApiDevServer(env: Record<string, string>): Plugin {
     apply: 'serve',
     configureServer(server: ViteDevServer) {
       // Surface server-only env vars (not VITE_-prefixed) to the reply logic.
-      if (env.ANTHROPIC_API_KEY) process.env.ANTHROPIC_API_KEY = env.ANTHROPIC_API_KEY;
-      if (env.ANTHROPIC_MODEL) process.env.ANTHROPIC_MODEL = env.ANTHROPIC_MODEL;
+      if (env.NVIDIA_API_KEY) process.env.NVIDIA_API_KEY = env.NVIDIA_API_KEY;
+      if (env.NVIDIA_MODEL) process.env.NVIDIA_MODEL = env.NVIDIA_MODEL;
 
       server.middlewares.use('/api/chat', async (req, res, next) => {
         if (req.method !== 'POST') return next();

@@ -1,7 +1,7 @@
 import type { PortfolioContent } from '../../shared/types';
 
 /**
- * Offline answer generator used when no ANTHROPIC_API_KEY is configured.
+ * Offline answer generator used when no NVIDIA_API_KEY is configured.
  * It keyword-matches the visitor's question against the portfolio content so
  * the agent still gives useful, on-brand replies without any API calls.
  */

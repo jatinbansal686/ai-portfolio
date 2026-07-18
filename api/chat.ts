@@ -6,8 +6,8 @@ import { rateLimit, clientIp } from './_lib/rateLimit';
 /**
  * POST /api/chat — { messages, answerLength? } -> { answer, source }.
  *
- * The Anthropic API key lives only in this server-side function (Vercel env
- * var), never in the browser bundle. Rate-limited per IP to protect the bill.
+ * The NVIDIA API key lives only in this server-side function (Vercel env
+ * var), never in the browser bundle. Rate-limited per IP to protect the quota.
  */
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
   if (req.method !== 'POST') {
