@@ -111,10 +111,28 @@ request/response contract, update both `api/chat.ts` and this middleware.
 ### Frontend
 
 `src/main.tsx` → `App.tsx` (react-router). `PortfolioContext` provides the bundled
-content synchronously (no loading/error state). `hooks/useChat.ts` owns the
-conversation and pipes replies into `hooks/useSpeech.ts` (browser Web Speech API —
-voice is entirely client-side, no backend). CSS Modules + `styles/tokens.css`
-design tokens make restyling a one-file change.
+content synchronously (no loading/error state). CSS Modules + `styles/tokens.css`
+design tokens make restyling a one-file change (except the home page — see below).
+
+The home page (`/`, `src/pages/AgentPage.tsx`) is **"Oreo"**: a full-screen Three.js
+holographic orb with the nav overlaid and a **voice-only** conversation — there is no
+text chat. The orb was ported from a separate open-source Next.js project (the original
+"ULTRON orb UI"): `src/lib/orbScene.ts` is the framework-agnostic Three.js scene
+(verbatim, plus a `setEnergy(0..1)` hook), mounted by
+`src/components/agent/OreoOrb.tsx` and lazy-loaded so three.js is code-split out
+of the entry bundle. Its black/amber/monospace styles are scoped to that page
+(CSS Modules) so they don't leak onto the other (cyan-themed) pages.
+
+`hooks/useOreoVoice.ts` owns the hands-free voice loop: the visitor taps start (user
+gesture) → `getUserMedia` mic prompt → Oreo greets aloud → then loops
+listen (`SpeechRecognition`) → `POST /api/chat` (via `src/lib/api.ts`, the same NVIDIA
+brain) → speak the reply (`speechSynthesis`) → re-listen. Speech is entirely
+client-side; only the answer text comes from the backend. The loop is a ref-driven
+state machine (`activeRef`/`phaseRef`/`runIdRef` epoch + an error-streak backoff) —
+preserve those invariants when touching it (a late `/api/chat` reply must not speak
+into a stopped-then-restarted session; a broken recognizer must not tight-loop).
+`AgentPage` maps the phase to the orb's `energy` so it visibly reacts (calm idle →
+blazing while speaking).
 
 ## Conventions
 
